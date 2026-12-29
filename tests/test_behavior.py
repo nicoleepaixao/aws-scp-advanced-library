@@ -147,7 +147,7 @@ ALLOWED_IP = GEO["Statement"][0]["Condition"]["NotIpAddress"]["aws:SourceIp"][0]
 
 def test_geo_blocks_unknown_country_ip():
     assert is_denied(GEO, "s3:ListBucket", context={
-        "aws:SourceIp": "203.0.113.10", "aws:ViaAWSService": "false"})
+        "aws:SourceIp": "1.180.0.1", "aws:ViaAWSService": "false"})
 
 
 def test_geo_allows_listed_ip_service_calls_and_vpc_endpoints():

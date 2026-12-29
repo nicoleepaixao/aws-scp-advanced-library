@@ -32,7 +32,7 @@
    "titulo": "SCP check",
    "linhas": [
     "source IP outside",
-    "the list (INCOMPLETE)"
+    "the Brazil and US list"
    ],
    "estilo": "neutra"
   },
@@ -67,7 +67,7 @@
    "de": "a",
    "para": "b",
    "rotulo": "f",
-   "fluxo": "Example only: the IP list is incomplete and must not be attached.",
+   "fluxo": "Coarse filter: some other addresses also pass.",
    "legenda_seta": false,
    "reta": true,
    "xy_de": [

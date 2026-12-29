@@ -168,9 +168,10 @@
 <h2>geo-restriction</h2>
 <img src="policies/geo-restriction.svg" alt="geo-restriction" style="width:100%"><table>
 <tr><th>Statement</th><th>Actions</th><th>When</th></tr>
-<tr><td><code>DenyAccessFromNonAllowedCountries</code></td><td>*</td><td>NotIpAddress on aws:SourceIp, BoolIfExists on aws:ViaAWSService, StringNotLike on aws:SourceVpce</td></tr>
+<tr><td><code>DenyAccessFromNonAllowedCountries</code></td><td>*</td><td>NotIpAddress on aws:SourceIp, BoolIfExists on aws:ViaAWSService, StringNotLike on aws:SourceVpce, ArnNotLike on aws:PrincipalArn</td></tr>
 </table>
-<p><b>Example only. Do not attach this policy.</b> The IP list is incomplete: <code>generate-country-cidrs.sh</code> keeps a single <code>/13</code> for each address block larger than that, so large parts of the United States are missing, AWS <code>us-east-1</code> ranges included. Attaching it can lock you out of the account.</p>
+<p>[!IMPORTANT]</p>
+<p>This is a coarse filter, not an exact country block. Every Brazilian and US block registered at LACNIC and ARIN is allowed, and about 16% of the addresses of the rest of the world also pass. US addresses registered at RIPE or APNIC can be denied, and every IPv6 request is denied. Test in a sandbox OU first.</p>
 <p>File: <code>deny-access-from-non-allowed-countries.json</code></p>
 <p>Denies any AWS API call whose source IP is not in the allowed list of 270 CIDR blocks (Brazil from LACNIC, the US from ARIN, aggregated into <code>/13</code>).</p>
 <h3>How it works</h3>
@@ -182,17 +183,17 @@
 </table>
 <p>Add fixed <code>/32</code> addresses (corporate VPN, CI runners) to the list when needed.</p>
 <h3>Where the IP blocks come from</h3>
-<p>Each Regional Internet Registry publishes its delegations daily:</p>
-<ul><li>LACNIC (Brazil): <code>https://ftp.lacnic.net/pub/stats/lacnic/delegated-lacnic-latest</code></li><li>ARIN (US): <code>https://ftp.arin.net/pub/stats/arin/delegated-arin-extended-latest</code></li></ul>
-<p><code>generate-country-cidrs.sh</code> downloads the file, filters by country, converts <code>start_ip + count</code> to CIDR and aggregates into <code>/13</code>:</p>
-<pre>./generate-country-cidrs.sh BR lacnic
-./generate-country-cidrs.sh US arin</pre>
-<h3>Size</h3>
-<p>An SCP can have up to <b>10,240 characters</b>. Through the console, whitespace between JSON elements is removed and does not count; through the CLI or SDK every character counts. This file has 8,375 characters formatted and <b>4,691 minified</b>, so send it minified from the CLI. The <code>/13</code> aggregation was chosen when the limit was 5,120; with today's limit you can use smaller, more precise blocks.</p>
+<p><code>geo_updater.py</code> reads the delegation files of LACNIC and ARIN, keeps the <code>BR</code> and <code>US</code> entries (32,175 blocks on 29 December 2026) and merges neighbours, cheapest first, until the list fits the 10,240 character quota (600 blocks). It refuses to produce a list that leaves any of those blocks out.</p>
+<pre>./generate-country-cidrs.sh</pre>
+<p>Send the policy minified: the indented file is larger than the quota. Platform roles are exempt, so a bad list cannot lock the platform team out.</p>
+<h3>Automatic updates</h3>
+<p><code>automation/geo-updater</code> runs the same code in a Lambda function every Monday. It starts in dry run, refuses truncated registry files, holds changes larger than 10% for review and reports by email. Deploy it in the management account or in a delegated administrator:</p>
+<pre>cd automation/geo-updater/terraform
+terraform init
+terraform apply -var policy_id=p-xxxxxxxx -var alert_email=you@example.com</pre>
+<p>Put the corporate VPN in <code>always_allow</code>. Set <code>dry_run=false</code> only after reading a few reports. The function was tested locally with a fake AWS client; it has not been deployed.</p>
 <h3>Limitations</h3>
-<ul><li><b>IP lists change.</b> Regenerate every six months.</li><li><b>VPN or proxy.</b> An attacker with a Brazilian IP passes. This reduces the attack surface; it is not authentication.</li><li><b>IPv4 only.</b> Use <code>aws:SourceIp</code> with IPv6 ranges in a separate statement if you need it.</li><li><b>False positives.</b> A <code>/13</code> can include addresses from neighbouring countries.</li><li><b>AWS has no country condition key.</b> For HTTP traffic, prefer AWS WAF geo match or CloudFront geo restriction.</li></ul>
-<h3>When to use</h3>
-<p>Use it in organizations that operate only from Brazil and the US, for production accounts and administrative access. Do not use it for globally distributed teams or accounts that receive calls from international partners.</p>
+<ul><li><b>Not exact.</b> Some addresses from other countries are allowed.</li><li><b>VPN or proxy.</b> An attacker with an allowed address passes. This reduces the attack surface; it is not authentication.</li><li><b>IPv4 only.</b> Requests over IPv6 are denied.</li><li><b>Exact control</b> is only possible with a short list of your own addresses, such as the VPN egress.</li></ul>
 <h2>s3-public-access</h2>
 <img src="policies/s3-public-access.svg" alt="s3-public-access" style="width:100%"><table>
 <tr><th>Statement</th><th>Actions</th><th>When</th></tr>
@@ -470,7 +471,7 @@ aws organizations attach-policy --policy-id p-xxxxxxxx --target-id ou-xxxx-xxxxx
 <tr><td>Temporary role with the policy as inline deny, December 2026 (not through Organizations)</td><td>Denials confirmed for the newer policies, except as listed below</td></tr>
 <tr><td>Not proven or not tested</td><td>s3-public-access, snapshot statement of public-sharing, account-settings-protection, Secrets Manager statement of require-kms, geo-restriction</td></tr>
 </table>
-<div class="note"><b>geo-restriction must not be attached.</b> Its IP list is incomplete and blocks many United States addresses, including AWS ranges. It was never tested on an account.</div></section>
+<div class="note"><b>geo-restriction is a coarse filter.</b> About 16% of the addresses outside Brazil and the US also pass, and it was not tested on an account.</div></section>
 <section><h1><img class="logo" src="aws-logo.png" alt="">7. Limitations and glossary</h1>
 <ul><li>The evaluator in the tests covers only the operators used here.</li><li>SCPs are one layer of authorization, not a replacement for IAM.</li><li>Exempt roles are powerful: protect who can assume them.</li></ul>
 </section>

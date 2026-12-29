@@ -2,8 +2,8 @@
 
 ![geo-restriction](../../docs/policies/geo-restriction.svg)
 
-> [!CAUTION]
-> **Example only. Do not attach this policy.** The IP list is incomplete: `generate-country-cidrs.sh` keeps a single `/13` for each address block larger than that, so large parts of the United States are missing, AWS `us-east-1` ranges included. Attaching it can lock you out of the account.
+> [!IMPORTANT]
+> This is a coarse filter, not an exact country block. Every Brazilian and US block registered at LACNIC and ARIN is allowed, and about 16% of the addresses of the rest of the world also pass. US addresses registered at RIPE or APNIC can be denied, and every IPv6 request is denied. Test in a sandbox OU first.
 
 File: [`deny-access-from-non-allowed-countries.json`](deny-access-from-non-allowed-countries.json)
 
@@ -22,30 +22,29 @@ Add fixed `/32` addresses (corporate VPN, CI runners) to the list when needed.
 
 ## Where the IP blocks come from
 
-Each Regional Internet Registry publishes its delegations daily:
-
-- LACNIC (Brazil): `https://ftp.lacnic.net/pub/stats/lacnic/delegated-lacnic-latest`
-- ARIN (US): `https://ftp.arin.net/pub/stats/arin/delegated-arin-extended-latest`
-
-[`generate-country-cidrs.sh`](generate-country-cidrs.sh) downloads the file, filters by country, converts `start_ip + count` to CIDR and aggregates into `/13`:
+[`geo_updater.py`](../../automation/geo-updater/src/geo_updater.py) reads the delegation files of LACNIC and ARIN, keeps the `BR` and `US` entries (32,175 blocks on 29 December 2026) and merges neighbours, cheapest first, until the list fits the 10,240 character quota (600 blocks). It refuses to produce a list that leaves any of those blocks out.
 
 ```bash
-./generate-country-cidrs.sh BR lacnic
-./generate-country-cidrs.sh US arin
+./generate-country-cidrs.sh
 ```
 
-## Size
+Send the policy minified: the indented file is larger than the quota. Platform roles are exempt, so a bad list cannot lock the platform team out.
 
-An SCP can have up to **10,240 characters**. Through the console, whitespace between JSON elements is removed and does not count; through the CLI or SDK every character counts. This file has 8,375 characters formatted and **4,691 minified**, so send it minified from the CLI. The `/13` aggregation was chosen when the limit was 5,120; with today's limit you can use smaller, more precise blocks.
+## Automatic updates
+
+[`automation/geo-updater`](../../automation/geo-updater/) runs the same code in a Lambda function every Monday. It starts in dry run, refuses truncated registry files, holds changes larger than 10% for review and reports by email. Deploy it in the management account or in a delegated administrator:
+
+```bash
+cd automation/geo-updater/terraform
+terraform init
+terraform apply -var policy_id=p-xxxxxxxx -var alert_email=you@example.com
+```
+
+Put the corporate VPN in `always_allow`. Set `dry_run=false` only after reading a few reports. The function was tested locally with a fake AWS client; it has not been deployed.
 
 ## Limitations
 
-1. **IP lists change.** Regenerate every six months.
-2. **VPN or proxy.** An attacker with a Brazilian IP passes. This reduces the attack surface; it is not authentication.
-3. **IPv4 only.** Use `aws:SourceIp` with IPv6 ranges in a separate statement if you need it.
-4. **False positives.** A `/13` can include addresses from neighbouring countries.
-5. **AWS has no country condition key.** For HTTP traffic, prefer AWS WAF geo match or CloudFront geo restriction.
-
-## When to use
-
-Use it in organizations that operate only from Brazil and the US, for production accounts and administrative access. Do not use it for globally distributed teams or accounts that receive calls from international partners.
+1. **Not exact.** Some addresses from other countries are allowed.
+2. **VPN or proxy.** An attacker with an allowed address passes. This reduces the attack surface; it is not authentication.
+3. **IPv4 only.** Requests over IPv6 are denied.
+4. **Exact control** is only possible with a short list of your own addresses, such as the VPN egress.

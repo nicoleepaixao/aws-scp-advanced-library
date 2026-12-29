@@ -33,9 +33,9 @@ Service control policies (SCPs) for AWS Organizations, validated by IAM Access A
 
 | Item | Value |
 |---|---|
-| Policies | 24 (one of them is an example only) |
+| Policies | 24 |
 | Scope | AWS Organizations member accounts |
-| Automated tests | 94 |
+| Automated tests | 105 |
 | Real account run | November 2026, 19 of 19 checks as expected, 5 policies |
 
 ---
@@ -130,6 +130,7 @@ These were tested on a real account in a different way: each document was attach
 aws-scp-advanced-library/
 ├── policies/       one folder per policy: JSON and README
 ├── tests/          structure and behaviour tests
+├── automation/     Lambda and Terraform that update geo-restriction
 ├── scripts/        real account test
 └── docs/           implementation guide, diagrams and study notes
 ```
@@ -145,7 +146,7 @@ aws-scp-advanced-library/
 | [require-encryption](policies/require-encryption/) | TLS for S3, approved S3 encryption, encrypted EBS, RDS and EFS | 1,213 |
 | [tag-enforcement](policies/tag-enforcement/) | `owner`, `cost-center` and `environment` on EC2, EBS, RDS and Lambda | 1,606 |
 | [imdsv2-enforcement](policies/imdsv2-enforcement/) | IMDSv2 and hop limit 2 on new instances | 439 |
-| [geo-restriction](policies/geo-restriction/) | **Example only, do not attach:** the IP list is incomplete ([why](policies/geo-restriction/)) | 4,691 |
+| [geo-restriction](policies/geo-restriction/) | Coarse block of requests from outside Brazil and the US, with an [optional updater Lambda](automation/geo-updater/src/geo_updater.py) | 10,237 |
 | [s3-public-access](policies/s3-public-access/) | Account level Block Public Access cannot be changed and objects or buckets cannot receive public ACLs | 583 |
 | [kms-key-protection](policies/kms-key-protection/) | Keys cannot be disabled, scheduled for deletion or lose automatic rotation | 394 |
 | [network-logging-protection](policies/network-logging-protection/) | VPC Flow Logs cannot be deleted and the EC2 serial console cannot be enabled | 610 |
