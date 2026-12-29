@@ -1,5 +1,7 @@
 # IAM lockdown: no long-lived users, protected roles and security baseline
 
+![iam-lockdown](../../docs/policies/iam-lockdown.svg)
+
 File: [`iam-lockdown.json`](iam-lockdown.json)
 
 | Statement | What it blocks | Why |

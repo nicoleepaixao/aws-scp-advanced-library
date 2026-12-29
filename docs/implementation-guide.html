@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Service control policies for AWS Organizations: implementation guide</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 18mm; @bottom-right { content: counter(page); font: 8.5pt Inter, Arial, sans-serif; color: #6b7280; } @bottom-left { content: "Service control policies for AWS Organizations"; font: 8.5pt Inter, Arial, sans-serif; color: #6b7280; } }
+  @page cover { margin: 0; @bottom-right { content: none; } @bottom-left { content: none; } }
+  * { box-sizing: border-box; }
+  body { font: 10pt/1.55 Inter, "Segoe UI", Arial, sans-serif; color: #1f2937; margin: 0; }
+  .cover { page: cover; height: 297mm; background: #161e2d; color: #fff; padding: 40mm 22mm; display: flex; flex-direction: column; break-after: page; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .cover .kicker { letter-spacing: 3px; font-size: 9pt; color: #ff9900; text-transform: uppercase; }
+  .cover h1 { font-size: 34pt; line-height: 1.15; margin: 10mm 0 8mm; color: #fff; border: 0; }
+  .cover p { font-size: 12.5pt; color: #cbd5e1; max-width: 140mm; }
+  .cover .meta { margin-top: auto; font-size: 10pt; color: #cbd5e1; border-top: 1px solid #374151; padding-top: 6mm; }
+  h1 { font-size: 17pt; color: #111827; border-bottom: 2.5px solid #ff9900; padding-bottom: 2mm; margin: 0 0 5mm; }
+  h2 { font-size: 12pt; color: #111827; margin: 6mm 0 2mm; }
+  h1, h2 { break-after: avoid; }
+  section { break-before: page; }
+  section.flow { break-before: auto; margin-top: 10mm; }
+  table { width: 100%; border-collapse: collapse; margin: 3mm 0 4mm; font-size: 9pt; }
+  th { text-align: left; background: #f3f4f6; border-bottom: 1.5px solid #9ca3af; padding: 2mm 2.5mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  td { padding: 1.8mm 2.5mm; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
+  tr { break-inside: avoid; }
+  code { font: 8.6pt "JetBrains Mono", Consolas, monospace; background: #f3f4f6; padding: 0 1mm; border-radius: 2px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  pre { background: #f8fafc; border: 1px solid #e5e7eb; border-left: 3px solid #ff9900; padding: 3mm 4mm; font: 8.4pt/1.5 "JetBrains Mono", Consolas, monospace; white-space: pre-wrap; break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  pre code { background: none; padding: 0; }
+  .note { background: #fff7ed; border-left: 3px solid #ff9900; padding: 3mm 4mm; margin: 4mm 0; break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  img.diagram { width: 100%; }
+  ol.toc { columns: 1; font-size: 11pt; line-height: 2.1; }
+  .cover { position: relative; }
+  .cover-logo { position: absolute; top: 18mm; right: 22mm; width: 24mm; height: auto; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  h1 .logo { float: right; width: 12mm; height: auto; margin-top: 3mm; }
+  ol.toc { line-height: 1.9; }
+  @page wide { size: A4 landscape; margin: 12mm; }
+  .wide { page: wide; break-before: page; break-after: page; }
+  .wide img { width: 100%; max-height: 172mm; object-fit: contain; }
+  .compact { font-size: 9.2pt; line-height: 1.42; }
+  .compact table { font-size: 8.4pt; margin: 2mm 0 2.5mm; }
+  .compact td, .compact th { padding-top: 1.1mm; padding-bottom: 1.1mm; }
+  .compact h2 { margin: 3.5mm 0 1.5mm; }
+  .compact pre { font-size: 7.8pt; padding: 2mm 4mm; }
+</style>
+</head><body>
+<div class="cover"><div class="kicker">Implementation guide</div><h1>Service control policies for AWS Organizations</h1><p>Guardrails that no one in a member account can override, explained statement by statement.</p><div class="meta">Nicole Paixão · December 2026<br>github.com/nicoleepaixao/aws-scp-advanced-library · MIT License</div><img class="cover-logo" src="aws-logo.png" alt="AWS"></div>
+<h1>Contents</h1><ol class='toc'><li>How to read this guide</li><li>Concepts from zero</li><li>Architecture</li><li>Policy by policy</li><li>Rollout</li><li>Testing and results</li><li>Limitations and glossary</li></ol>
+<section><h1><img class="logo" src="aws-logo.png" alt="">1. How to read this guide</h1>
+<table>
+<tr><th>If you are</th><th>Read</th></tr>
+<tr><td>New to SCPs</td><td>Concepts, then one policy</td></tr>
+<tr><td>Rolling out</td><td>Rollout, testing and limitations</td></tr>
+<tr><td>Reviewing</td><td>Policy by policy</td></tr>
+</table>
+</section>
+<section><h1><img class="logo" src="aws-logo.png" alt="">2. Concepts from zero</h1>
+<p>An <b>AWS Organization</b> groups many accounts. A <b>service control policy</b> is a fence around them: it grants nothing, it only limits what identities inside the account can do, even administrators. A request must be allowed by IAM <i>and</i> not denied by any SCP above the account.</p>
+<table>
+<tr><th>Term</th><th>In plain words</th></tr>
+<tr><td>OU</td><td>A folder of accounts</td></tr>
+<tr><td>Statement</td><td>One rule</td></tr>
+<tr><td>Deny</td><td>Forbid; it always wins</td></tr>
+<tr><td>Condition</td><td>When the rule applies</td></tr>
+<tr><td>FullAWSAccess</td><td>The default SCP; these policies sit beside it</td></tr>
+<tr><td>Management account</td><td>Not affected by SCPs</td></tr>
+</table>
+</section>
+<section><h1><img class="logo" src="aws-logo.png" alt="">3. Architecture</h1>
+<p>Every request from a member account is checked against the policies attached above it. The diagram closes this chapter.</p>
+<div class="wide"><img src="arquitetura.en.svg" alt="Architecture diagram"></div></section>
+<section><h1><img class="logo" src="aws-logo.png" alt="">4. Policy by policy</h1>
+<h2>region-restriction</h2>
+<img src="policies/region-restriction.svg" alt="region-restriction" style="width:100%"><table>
+<tr><th>Statement</th><th>Actions</th><th>When</th></tr>
+<tr><td><code>DenyOutsideApprovedRegions</code></td><td>Everything except a4b:*, acm:*, aws-marketplace-management:*, aws-marketplace:* and 38 more</td><td>StringNotEquals on aws:RequestedRegion, ArnNotLike on aws:PrincipalArn</td></tr>
+</table>
+<p>File: <code>deny-non-approved-regions.json</code></p>
+<p>Denies every action outside the approved Regions, so nobody creates resources in a Region that is not monitored, budgeted or covered by your compliance scope.</p>
+<h3>How it works</h3>
+<ul><li><code>StringNotEquals aws:RequestedRegion</code> denies requests to any Region other than <code>us-east-1</code> and <code>sa-east-1</code>.</li><li><code>NotAction</code> lists <b>global services</b> (IAM, STS, Organizations, Route 53, CloudFront, Support, billing and others, following the AWS example). Their API endpoints live in <code>us-east-1</code>, so blocking them would break the console and identity.</li><li><code>ArnNotLike aws:PrincipalArn</code> exempts the platform roles (<code>OrganizationAccountAccessRole</code>, <code>AWSControlTowerExecution</code>, <code>break-glass-admin</code>).</li></ul>
+<h3>Change the Regions</h3>
+<p>Edit the list in <code>aws:RequestedRegion</code>. Keep <code>us-east-1</code> if you use CloudFront, ACM certificates for CloudFront or global services that only exist there.</p>
+<h3>Watch out</h3>
+<ul><li>New AWS global services may need to be added to <code>NotAction</code>.</li><li>Services that call other Regions on your behalf (for example cross-Region replication) run as the service, not as your principal, and keep working.</li></ul>
+<h2>iam-lockdown</h2>
+<img src="policies/iam-lockdown.svg" alt="iam-lockdown" style="width:100%"><table>
+<tr><th>Statement</th><th>Actions</th><th>When</th></tr>
+<tr><td><code>DenyLongLivedIamUserCredentials</code></td><td>iam:CreateUser, iam:CreateAccessKey, iam:CreateLoginProfile, iam:UpdateLoginProfile</td><td>ArnNotLike on aws:PrincipalArn</td></tr>
+<tr><td><code>ProtectPlatformRoles</code></td><td>iam:AttachRolePolicy, iam:DeleteRole, iam:DeleteRolePermissionsBoundary, iam:DeleteRolePolicy and 6 more</td><td>ArnNotLike on aws:PrincipalArn</td></tr>
+<tr><td><code>ProtectSecurityBaseline</code></td><td>cloudtrail:DeleteTrail, cloudtrail:PutEventSelectors, cloudtrail:StopLogging, cloudtrail:UpdateTrail and 9 more</td><td>ArnNotLike on aws:PrincipalArn</td></tr>
+<tr><td><code>DenyLeavingOrganization</code></td><td>organizations:LeaveOrganization</td><td>always</td></tr>
+<tr><td><code>DenyRootUser</code></td><td>*</td><td>ArnLike on aws:PrincipalArn</td></tr>
+</table>
+<p>File: <code>iam-lockdown.json</code></p>
+<table>
+<tr><th>Statement</th><th>What it blocks</th><th>Why</th></tr>
+<tr><td><code>DenyLongLivedIamUserCredentials</code></td><td><code>iam:CreateUser</code>, <code>iam:CreateAccessKey</code>, console passwords</td><td>People use SSO (IAM Identity Center) and workloads use roles. Access keys are the most common leaked credential.</td></tr>
+<tr><td><code>ProtectPlatformRoles</code></td><td>Changing or deleting <code>OrganizationAccountAccessRole</code>, <code>AWSControlTowerExecution</code>, <code>break-glass-admin</code> and SSO roles (<code>aws-reserved/*</code>)</td><td>A compromised developer role cannot take over or remove the roles the platform team uses to recover the account.</td></tr>
+<tr><td><code>ProtectSecurityBaseline</code></td><td>Stopping or deleting CloudTrail, AWS Config, GuardDuty, Security Hub and IAM Access Analyzer</td><td>The first thing an attacker does is turn off the logs.</td></tr>
+<tr><td><code>DenyLeavingOrganization</code></td><td><code>organizations:LeaveOrganization</code></td><td>An account outside the organization loses every SCP. No exception, not even for admins.</td></tr>
+<tr><td><code>DenyRootUser</code></td><td>Any action by the root user of member accounts</td><td>Root is for the few tasks that require it; use the management account to unlock it when needed.</td></tr>
+</table>
+<p>Every statement except <code>DenyLeavingOrganization</code> and <code>DenyRootUser</code> exempts the platform roles through <code>ArnNotLike aws:PrincipalArn</code>.</p>
+<h3>Before attaching</h3>
+<ul><li>Make sure no pipeline still uses IAM user access keys.</li><li>SCPs never affect the management account, so its root user is not covered.</li><li>Some root-only tasks (for example closing the account) need the SCP detached temporarily, or AWS centralized root access.</li></ul>
+<h2>require-encryption</h2>
+<img src="policies/require-encryption.svg" alt="require-encryption" style="width:100%"><table>
+<tr><th>Statement</th><th>Actions</th><th>When</th></tr>
+<tr><td><code>DenyS3WithoutTls</code></td><td>s3:*</td><td>Bool on aws:SecureTransport</td></tr>
+<tr><td><code>DenyS3PutObjectWithUnapprovedEncryption</code></td><td>s3:PutObject</td><td>Null on s3:x-amz-server-side-encryption, StringNotEquals on s3:x-amz-server-side-encryption</td></tr>
+<tr><td><code>DenyUnencryptedEbsVolumes</code></td><td>ec2:CreateVolume</td><td>Bool on ec2:Encrypted</td></tr>
+<tr><td><code>DenyDisablingEbsDefaultEncryption</code></td><td>ec2:DisableEbsEncryptionByDefault</td><td>ArnNotLike on aws:PrincipalArn</td></tr>
+<tr><td><code>DenyUnencryptedRds</code></td><td>rds:CreateDBInstance, rds:CreateDBCluster</td><td>Bool on rds:StorageEncrypted</td></tr>
+<tr><td><code>DenyUnencryptedEfs</code></td><td>elasticfilesystem:CreateFileSystem</td><td>Bool on elasticfilesystem:Encrypted</td></tr>
+</table>
+<p>File: <code>require-encryption.json</code></p>
+<table>
+<tr><th>Statement</th><th>Denies</th></tr>
+<tr><td><code>DenyS3WithoutTls</code></td><td>Any S3 call over plain HTTP (<code>aws:SecureTransport = false</code>)</td></tr>
+<tr><td><code>DenyS3PutObjectWithUnapprovedEncryption</code></td><td>Uploads that <b>ask</b> for an encryption type other than SSE-S3 (<code>AES256</code>), SSE-KMS (<code>aws:kms</code>) or DSSE-KMS. Uploads without the header are allowed: S3 encrypts every new object by default since January 2023.</td></tr>
+<tr><td><code>DenyUnencryptedEbsVolumes</code></td><td><code>ec2:CreateVolume</code> with <code>Encrypted = false</code></td></tr>
+<tr><td><code>DenyDisablingEbsDefaultEncryption</code></td><td>Turning off EBS encryption by default (platform roles exempt)</td></tr>
+<tr><td><code>DenyUnencryptedRds</code></td><td>RDS instances and clusters with <code>StorageEncrypted = false</code></td></tr>
+<tr><td><code>DenyUnencryptedEfs</code></td><td>EFS file systems with <code>Encrypted = false</code></td></tr>
+</table>
+<h3>Why the S3 rule checks that the header exists</h3>
+<p>A condition like <code>StringNotEqualsIfExists</code> is <b>true when the key is missing</b>, so it would deny every upload that relies on the bucket default encryption, which is most SDK uploads. The policy uses <code>Null = false</code> together with <code>StringNotEquals</code>, so it only acts when the header is present. The test <code>test_encryption_s3_put_object_headers</code> covers this.</p>
+<h3>Pair it with</h3>
+<p>Turn on EBS encryption by default in each Region. With it on, a volume created without the <code>Encrypted</code> parameter is encrypted anyway.</p>
+<h2>tag-enforcement</h2>
+<img src="policies/tag-enforcement.svg" alt="tag-enforcement" style="width:100%"><table>
+<tr><th>Statement</th><th>Actions</th><th>When</th></tr>
+<tr><td><code>RequireOwnerTag</code></td><td>ec2:RunInstances, ec2:CreateVolume, rds:CreateDBInstance, rds:CreateDBCluster and 1 more</td><td>Null on aws:RequestTag/owner</td></tr>
+<tr><td><code>RequireCostCenterTag</code></td><td>ec2:RunInstances, ec2:CreateVolume, rds:CreateDBInstance, rds:CreateDBCluster and 1 more</td><td>Null on aws:RequestTag/cost-center</td></tr>
+<tr><td><code>RequireValidEnvironmentTag</code></td><td>ec2:RunInstances, ec2:CreateVolume, rds:CreateDBInstance, rds:CreateDBCluster and 1 more</td><td>StringNotEquals on aws:RequestTag/environment</td></tr>
+<tr><td><code>DenyRemovingRequiredTags</code></td><td>ec2:DeleteTags, rds:RemoveTagsFromResource, lambda:UntagResource</td><td>ForAnyValue:StringEquals on aws:TagKeys, ArnNotLike on aws:PrincipalArn</td></tr>
+</table>
+<p>File: <code>require-tags.json</code></p>
+<p>New EC2 instances, EBS volumes, RDS instances and clusters, and Lambda functions must be created with three tags:</p>
+<table>
+<tr><th>Tag</th><th>Rule</th></tr>
+<tr><td><code>owner</code></td><td>required</td></tr>
+<tr><td><code>cost-center</code></td><td>required</td></tr>
+<tr><td><code>environment</code></td><td>required, one of <code>dev</code>, <code>staging</code>, <code>prod</code></td></tr>
+</table>
+<p><code>DenyRemovingRequiredTags</code> stops anyone except the platform roles from deleting these tags later.</p>
+<h3>How it works</h3>
+<p><code>Null aws:RequestTag/&lt;key&gt; = true</code> denies the create call when the tag is missing in the request. The <code>Resource</code> element limits the rule to the resource types above, so <code>ec2:RunInstances</code> still works for the subnet, security group and network interface it also touches.</p>
+<p>With <code>ec2:RunInstances</code>, tag both the instance and its volumes:</p>
+<pre>aws ec2 run-instances ... \
+  --tag-specifications \
+  &#x27;ResourceType=instance,Tags=[{Key=owner,Value=nicole},{Key=cost-center,Value=platform},{Key=environment,Value=prod}]&#x27; \
+  &#x27;ResourceType=volume,Tags=[{Key=owner,Value=nicole},{Key=cost-center,Value=platform},{Key=environment,Value=prod}]&#x27;</pre>
+<h3>Watch out</h3>
+<p>Tag keys in conditions are case sensitive. Pair this SCP with an AWS Organizations <b>tag policy</b> to standardize the case and allowed values across all services.</p>
+<h2>imdsv2-enforcement</h2>
+<img src="policies/imdsv2-enforcement.svg" alt="imdsv2-enforcement" style="width:100%"><table>
+<tr><th>Statement</th><th>Actions</th><th>When</th></tr>
+<tr><td><code>RequireIMDSv2OnRunInstances</code></td><td>ec2:RunInstances</td><td>StringNotEquals on ec2:MetadataHttpTokens</td></tr>
+<tr><td><code>LimitMetadataHopLimitOnRunInstances</code></td><td>ec2:RunInstances</td><td>NumericGreaterThan on ec2:MetadataHttpPutResponseHopLimit</td></tr>
+</table>
+<p>File: <code>enforce-imdsv2.json</code></p>
+<table>
+<tr><th>Statement</th><th>Denies</th></tr>
+<tr><td><code>RequireIMDSv2OnRunInstances</code></td><td>Launching an instance without <code>HttpTokens=required</code></td></tr>
+<tr><td><code>LimitMetadataHopLimitOnRunInstances</code></td><td>Launching with a metadata hop limit greater than 2</td></tr>
+</table>
+<h3>Why</h3>
+<p>IMDSv1 answers any GET request, so an SSRF in the application can read the instance role credentials. IMDSv2 requires a session token obtained with a PUT, which SSRF payloads usually cannot send. A hop limit of 2 lets containers on the instance reach the metadata service and stops it one network hop further.</p>
+<h3>What it does not cover</h3>
+<p>Instances that already exist. Use <code>aws ec2 modify-instance-metadata-options --http-tokens required</code> on them, and set the account default with <code>aws ec2 modify-instance-metadata-defaults</code>.</p>
+<h2>geo-restriction</h2>
+<img src="policies/geo-restriction.svg" alt="geo-restriction" style="width:100%"><table>
+<tr><th>Statement</th><th>Actions</th><th>When</th></tr>
+<tr><td><code>DenyAccessFromNonAllowedCountries</code></td><td>*</td><td>NotIpAddress on aws:SourceIp, BoolIfExists on aws:ViaAWSService, StringNotLike on aws:SourceVpce</td></tr>
+</table>
+<p><b>Example only. Do not attach this policy.</b> The IP list is incomplete: <code>generate-country-cidrs.sh</code> keeps a single <code>/13</code> for each address block larger than that, so large parts of the United States are missing, AWS <code>us-east-1</code> ranges included. Attaching it can lock you out of the account.</p>
+<p>File: <code>deny-access-from-non-allowed-countries.json</code></p>
+<p>Denies any AWS API call whose source IP is not in the allowed list of 270 CIDR blocks (Brazil from LACNIC, the US from ARIN, aggregated into <code>/13</code>).</p>
+<h3>How it works</h3>
+<p><code>NotIpAddress</code> on <code>aws:SourceIp</code> denies everything that is <b>not</b> in the list. Two exceptions keep AWS working:</p>
+<table>
+<tr><th>Condition</th><th>Why</th></tr>
+<tr><td><code>BoolIfExists aws:ViaAWSService = false</code></td><td>Calls made by an AWS service on your behalf (Lambda to DynamoDB, ECS pulling from ECR) do not carry your IP. Without this, internal calls break.</td></tr>
+<tr><td><code>StringNotLike aws:SourceVpce = vpce-*</code></td><td>Traffic through a VPC endpoint has no public IP. Without this, everything behind PrivateLink stops.</td></tr>
+</table>
+<p>Add fixed <code>/32</code> addresses (corporate VPN, CI runners) to the list when needed.</p>
+<h3>Where the IP blocks come from</h3>
+<p>Each Regional Internet Registry publishes its delegations daily:</p>
+<ul><li>LACNIC (Brazil): <code>https://ftp.lacnic.net/pub/stats/lacnic/delegated-lacnic-latest</code></li><li>ARIN (US): <code>https://ftp.arin.net/pub/stats/arin/delegated-arin-extended-latest</code></li></ul>
+<p><code>generate-country-cidrs.sh</code> downloads the file, filters by country, converts <code>start_ip + count</code> to CIDR and aggregates into <code>/13</code>:</p>
+<pre>./generate-country-cidrs.sh BR lacnic
+./generate-country-cidrs.sh US arin</pre>
+<h3>Size</h3>
+<p>An SCP can have up to <b>10,240 characters</b>. Through the console, whitespace between JSON elements is removed and does not count; through the CLI or SDK every character counts. This file has 8,375 characters formatted and <b>4,691 minified</b>, so send it minified from the CLI. The <code>/13</code> aggregation was chosen when the limit was 5,120; with today's limit you can use smaller, more precise blocks.</p>
+<h3>Limitations</h3>
+<ul><li><b>IP lists change.</b> Regenerate every six months.</li><li><b>VPN or proxy.</b> An attacker with a Brazilian IP passes. This reduces the attack surface; it is not authentication.</li><li><b>IPv4 only.</b> Use <code>aws:SourceIp</code> with IPv6 ranges in a separate statement if you need it.</li><li><b>False positives.</b> A <code>/13</code> can include addresses from neighbouring countries.</li><li><b>AWS has no country condition key.</b> For HTTP traffic, prefer AWS WAF geo match or CloudFront geo restriction.</li></ul>
+<h3>When to use</h3>
+<p>Use it in organizations that operate only from Brazil and the US, for production accounts and administrative access. Do not use it for globally distributed teams or accounts that receive calls from international partners.</p>
+<h2>s3-public-access</h2>
+<img src="policies/s3-public-access.svg" alt="s3-public-access" style="width:100%"><table>
+<tr><th>Statement</th><th>Actions</th><th>When</th></tr>
+<tr><td><code>ProtectAccountBlockPublicAccess</code></td><td>s3:PutAccountPublicAccessBlock</td><td>ArnNotLike on aws:PrincipalArn</td></tr>
+<tr><td><code>DenyPublicAcls</code></td><td>s3:CreateBucket, s3:PutBucketAcl, s3:PutObject, s3:PutObjectAcl</td><td>StringEquals on s3:x-amz-acl</td></tr>
+</table>
+<p>File: <code>protect-s3-public-access.json</code></p>
+<p>Account level Block Public Access cannot be changed and objects or buckets cannot receive public ACLs. Platform roles are exempt where the statement lists them.</p>
+<h3>How it works</h3>
+<table>
+<tr><th>Statement</th><th>Actions denied</th></tr>
+<tr><td><code>ProtectAccountBlockPublicAccess</code></td><td><code>s3:PutAccountPublicAccessBlock</code></td></tr>
+<tr><td><code>DenyPublicAcls</code></td><td><code>s3:CreateBucket</code>, <code>s3:PutBucketAcl</code>, <code>s3:PutObject</code>, <code>s3:PutObjectAcl</code></td></tr>
+</table>
+<h3>Watch out</h3>
+<ul><li>Turn on account level Block Public Access before attaching: this policy freezes whatever is set.</li><li>Bucket policies can still grant public access where Block Public Access is off.</li></ul>
+<h2>kms-key-protection</h2>
+<img src="policies/kms-key-protection.svg" alt="kms-key-protection" style="width:100%"><table>
+<tr><th>Statement</th><th>Actions</th><th>When</th></tr>
+<tr><td><code>ProtectKmsKeys</code></td><td>kms:DisableKey, kms:ScheduleKeyDeletion, kms:DisableKeyRotation, kms:DeleteImportedKeyMaterial</td><td>ArnNotLike on aws:PrincipalArn</td></tr>
+</table>
+<p>File: <code>protect-kms-keys.json</code></p>
+<p>Keys cannot be disabled, scheduled for deletion or lose automatic rotation. Platform roles are exempt where the statement lists them.</p>
+<h3>How it works</h3>
+<table>
+<tr><th>Statement</th><th>Actions denied</th></tr>
+<tr><td><code>ProtectKmsKeys</code></td><td><code>kms:DisableKey</code>, <code>kms:ScheduleKeyDeletion</code>, <code>kms:DisableKeyRotation</code>, <code>kms:DeleteImportedKeyMaterial</code></td></tr>
+</table>
+<h3>Watch out</h3>
+<ul><li>Destroying test environments that create keys needs an exempt role.</li><li>A deleted key makes its data unreadable forever, which is why this is protected.</li></ul>
+<h2>network-logging-protection</h2>
+<img src="policies/network-logging-protection.svg" alt="network-logging-protection" style="width:100%"><table>
+<tr><th>Statement</th><th>Actions</th><th>When</th></tr>
+<tr><td><code>ProtectFlowLogs</code></td><td>ec2:DeleteFlowLogs</td><td>ArnNotLike on aws:PrincipalArn</td></tr>
+<tr><td><code>DenyEc2SerialConsole</code></td><td>ec2:EnableSerialConsoleAccess</td><td>ArnNotLike on aws:PrincipalArn</td></tr>
+</table>
+<p>File: <code>protect-network-logging.json</code></p>
+<p>VPC Flow Logs cannot be deleted and the EC2 serial console cannot be enabled. Platform roles are exempt where the statement lists them.</p>
+<h3>How it works</h3>
+<table>
+<tr><th>Statement</th><th>Actions denied</th></tr>
+<tr><td><code>ProtectFlowLogs</code></td><td><code>ec2:DeleteFlowLogs</code></td></tr>
+<tr><td><code>DenyEc2SerialConsole</code></td><td><code>ec2:EnableSerialConsoleAccess</code></td></tr>
+</table>
+<h3>Watch out</h3>
+<ul><li>Tearing down a VPC with flow logs needs an exempt role.</li></ul>
+<h2>public-sharing</h2>
+<img src="policies/public-sharing.svg" alt="public-sharing" style="width:100%"><table>
+<tr><th>Statement</th><th>Actions</th><th>When</th></tr>
+<tr><td><code>DenyPublicImagesAndSnapshots</code></td><td>ec2:ModifyImageAttribute, ec2:ModifySnapshotAttribute</td><td>StringEquals on ec2:Add/group</td></tr>
+<tr><td><code>ProtectBlockPublicAccess</code></td><td>ec2:DisableImageBlockPublicAccess, ec2:DisableSnapshotBlockPublicAccess</td><td>ArnNotLike on aws:PrincipalArn</td></tr>
+</table>
+<p>File: <code>deny-public-sharing.json</code></p>
+<p>EBS snapshots and AMIs cannot be shared with everyone and the public access blocks cannot be turned off. Platform roles are exempt where the statement lists them.</p>
+<h3>How it works</h3>
+<table>
+<tr><th>Statement</th><th>Actions denied</th></tr>
+<tr><td><code>DenyPublicImagesAndSnapshots</code></td><td><code>ec2:ModifyImageAttribute</code>, <code>ec2:ModifySnapshotAttribute</code></td></tr>
+<tr><td><code>ProtectBlockPublicAccess</code></td><td><code>ec2:DisableImageBlockPublicAccess</code>, <code>ec2:DisableSnapshotBlockPublicAccess</code></td></tr>
+</table>
+<h3>Watch out</h3>
+<ul><li>Sharing with specific account ids stays allowed.</li></ul>
+<h2>external-sharing</h2>
+<img src="policies/external-sharing.svg" alt="external-sharing" style="width:100%"><table>
+<tr><th>Statement</th><th>Actions</th><th>When</th></tr>
+<tr><td><code>DenyExternalResourceShares</code></td><td>ram:CreateResourceShare, ram:UpdateResourceShare</td><td>Bool on ram:RequestedAllowsExternalPrincipals, ArnNotLike on aws:PrincipalArn</td></tr>
+</table>
+<p>File: <code>deny-external-resource-sharing.json</code></p>
+<p>AWS RAM shares cannot allow principals from outside the organization. Platform roles are exempt where the statement lists them.</p>
+<h3>How it works</h3>
+<table>
+<tr><th>Statement</th><th>Actions denied</th></tr>
+<tr><td><code>DenyExternalResourceShares</code></td><td><code>ram:CreateResourceShare</code>, <code>ram:UpdateResourceShare</code></td></tr>
+</table>
+<h3>Watch out</h3>
+<ul><li>Resource policies (S3, KMS, SQS) can still grant cross account access: review them with IAM Access Analyzer.</li></ul>
+<h2>lambda-url-auth</h2>
+<img src="policies/lambda-url-auth.svg" alt="lambda-url-auth" style="width:100%"><table>
+<tr><th>Statement</th><th>Actions</th><th>When</th></tr>
+<tr><td><code>RequireIamAuthOnFunctionUrls</code></td><td>lambda:CreateFunctionUrlConfig, lambda:UpdateFunctionUrlConfig</td><td>StringNotEquals on lambda:FunctionUrlAuthType, ArnNotLike on aws:PrincipalArn</td></tr>
+</table>
+<p>File: <code>require-lambda-url-auth.json</code></p>
+<p>Lambda function URLs must use IAM authentication. Platform roles are exempt where the statement lists them.</p>
+<h3>How it works</h3>
+<table>
+<tr><th>Statement</th><th>Actions denied</th></tr>
+<tr><td><code>RequireIamAuthOnFunctionUrls</code></td><td><code>lambda:CreateFunctionUrlConfig</code>, <code>lambda:UpdateFunctionUrlConfig</code></td></tr>
+</table>
+<h3>Watch out</h3>
+<ul><li>Public webhooks must move behind API Gateway or a load balancer, or use an exempt role.</li></ul>
+<h2>security-services-protection</h2>
+<img src="policies/security-services-protection.svg" alt="security-services-protection" style="width:100%"><table>
+<tr><th>Statement</th><th>Actions</th><th>When</th></tr>
+<tr><td><code>ProtectDetectionServices</code></td><td>access-analyzer:DeleteAnalyzer, macie2:DisableMacie, macie2:DisableOrganizationAdminAccount, inspector2:Disable and 3 more</td><td>ArnNotLike on aws:PrincipalArn</td></tr>
+</table>
+<p>File: <code>protect-security-services.json</code></p>
+<p>IAM Access Analyzer, Macie, Inspector and Detective cannot be turned off. Platform roles are exempt where the statement lists them.</p>
+<h3>How it works</h3>
+<table>
+<tr><th>Statement</th><th>Actions denied</th></tr>
+<tr><td><code>ProtectDetectionServices</code></td><td><code>access-analyzer:DeleteAnalyzer</code>, <code>macie2:DisableMacie</code>, <code>macie2:DisableOrganizationAdminAccount</code>, <code>inspector2:Disable</code>, <code>inspector2:DisableDelegatedAdminAccount</code>, <code>detective:DeleteGraph</code>, <code>detective:DisassociateMembership</code></td></tr>
+</table>
+<h3>Watch out</h3>
+<ul><li>CloudTrail, Config, GuardDuty and Security Hub are covered by iam-lockdown.</li></ul>
+<h2>account-settings-protection</h2>
+<img src="policies/account-settings-protection.svg" alt="account-settings-protection" style="width:100%"><table>
+<tr><th>Statement</th><th>Actions</th><th>When</th></tr>
+<tr><td><code>ProtectAccountSettings</code></td><td>account:CloseAccount, account:PutContactInformation, account:PutAlternateContact, account:DeleteAlternateContact and 2 more</td><td>ArnNotLike on aws:PrincipalArn</td></tr>
+</table>
+<p>File: <code>protect-account-settings.json</code></p>
+<p>Accounts cannot be closed and their contacts and enabled Regions cannot be changed. Platform roles are exempt where the statement lists them.</p>
+<h3>How it works</h3>
+<table>
+<tr><th>Statement</th><th>Actions denied</th></tr>
+<tr><td><code>ProtectAccountSettings</code></td><td><code>account:CloseAccount</code>, <code>account:PutContactInformation</code>, <code>account:PutAlternateContact</code>, <code>account:DeleteAlternateContact</code>, <code>account:EnableRegion</code>, <code>account:DisableRegion</code></td></tr>
+</table>
+<h3>Watch out</h3>
+<ul><li>Security notices from AWS go to these contacts, which is why they are protected.</li></ul>
+<h2>backup-protection</h2>
+<img src="policies/backup-protection.svg" alt="backup-protection" style="width:100%"><table>
+<tr><th>Statement</th><th>Actions</th><th>When</th></tr>
+<tr><td><code>ProtectBackups</code></td><td>backup:DeleteBackupVault, backup:DeleteRecoveryPoint, backup:DeleteBackupPlan, backup:DeleteBackupSelection and 4 more</td><td>ArnNotLike on aws:PrincipalArn</td></tr>
+</table>
+<p>File: <code>protect-backups.json</code></p>
+<p>Backup vaults, recovery points and plans cannot be deleted or weakened. Platform roles are exempt where the statement lists them.</p>
+<h3>How it works</h3>
+<table>
+<tr><th>Statement</th><th>Actions denied</th></tr>
+<tr><td><code>ProtectBackups</code></td><td><code>backup:DeleteBackupVault</code>, <code>backup:DeleteRecoveryPoint</code>, <code>backup:DeleteBackupPlan</code>, <code>backup:DeleteBackupSelection</code>, <code>backup:DeleteBackupVaultLockConfiguration</code>, <code>backup:DeleteBackupVaultAccessPolicy</code>, <code>backup:PutBackupVaultAccessPolicy</code>, <code>backup:UpdateRecoveryPointLifecycle</code></td></tr>
+</table>
+<h3>Watch out</h3>
+<ul><li>Ransomware deletes backups first. Add AWS Backup Vault Lock for protection that even the platform roles cannot remove.</li></ul>
+<h2>identity-provider-protection</h2>
+<img src="policies/identity-provider-protection.svg" alt="identity-provider-protection" style="width:100%"><table>
+<tr><th>Statement</th><th>Actions</th><th>When</th></tr>
+<tr><td><code>ProtectIdentityProviders</code></td><td>iam:CreateSAMLProvider, iam:UpdateSAMLProvider, iam:DeleteSAMLProvider, iam:CreateOpenIDConnectProvider and 3 more</td><td>ArnNotLike on aws:PrincipalArn</td></tr>
+</table>
+<p>File: <code>protect-identity-providers.json</code></p>
+<p>SAML and OpenID Connect providers can only be managed by platform roles. Platform roles are exempt where the statement lists them.</p>
+<h3>How it works</h3>
+<table>
+<tr><th>Statement</th><th>Actions denied</th></tr>
+<tr><td><code>ProtectIdentityProviders</code></td><td><code>iam:CreateSAMLProvider</code>, <code>iam:UpdateSAMLProvider</code>, <code>iam:DeleteSAMLProvider</code>, <code>iam:CreateOpenIDConnectProvider</code>, <code>iam:DeleteOpenIDConnectProvider</code>, <code>iam:UpdateOpenIDConnectProviderThumbprint</code>, <code>iam:AddClientIDToOpenIDConnectProvider</code></td></tr>
+</table>
+<h3>Watch out</h3>
+<ul><li>EKS IRSA and CI federation create OpenID Connect providers: give the pipeline an exempt role or create them centrally.</li></ul>
+<h2>no-internet-access</h2>
+<img src="policies/no-internet-access.svg" alt="no-internet-access" style="width:100%"><table>
+<tr><th>Statement</th><th>Actions</th><th>When</th></tr>
+<tr><td><code>DenyInternetGateways</code></td><td>ec2:CreateInternetGateway, ec2:AttachInternetGateway, ec2:CreateEgressOnlyInternetGateway, ec2:CreateDefaultVpc and 1 more</td><td>ArnNotLike on aws:PrincipalArn</td></tr>
+</table>
+<p>File: <code>deny-internet-access.json</code></p>
+<p>No internet gateway, egress only gateway or Global Accelerator can be created. Platform roles are exempt where the statement lists them.</p>
+<h3>How it works</h3>
+<table>
+<tr><th>Statement</th><th>Actions denied</th></tr>
+<tr><td><code>DenyInternetGateways</code></td><td><code>ec2:CreateInternetGateway</code>, <code>ec2:AttachInternetGateway</code>, <code>ec2:CreateEgressOnlyInternetGateway</code>, <code>ec2:CreateDefaultVpc</code>, <code>globalaccelerator:CreateAccelerator</code></td></tr>
+</table>
+<h3>Watch out</h3>
+<ul><li>Only for OUs that must stay private. Attaching it to a general OU stops normal networking.</li></ul>
+<h2>require-gp3</h2>
+<img src="policies/require-gp3.svg" alt="require-gp3" style="width:100%"><table>
+<tr><th>Statement</th><th>Actions</th><th>When</th></tr>
+<tr><td><code>DenyOldVolumeTypes</code></td><td>ec2:RunInstances, ec2:CreateVolume</td><td>StringEquals on ec2:VolumeType, ArnNotLike on aws:PrincipalArn</td></tr>
+</table>
+<p>File: <code>require-gp3.json</code></p>
+<p>New volumes cannot be gp2, io1 or standard. Platform roles are exempt.</p>
+<h3>How it works</h3>
+<table>
+<tr><th>Statement</th><th>Actions denied</th></tr>
+<tr><td><code>DenyOldVolumeTypes</code></td><td><code>ec2:RunInstances</code>, <code>ec2:CreateVolume</code></td></tr>
+</table>
+<h3>Watch out</h3>
+<ul><li>Many AMIs still declare gp2: set the volume type to gp3 in the launch request or template.</li></ul>
+<h2>deny-public-database</h2>
+<img src="policies/deny-public-database.svg" alt="deny-public-database" style="width:100%"><table>
+<tr><th>Statement</th><th>Actions</th><th>When</th></tr>
+<tr><td><code>DenyPublicRds</code></td><td>rds:CreateDBInstance, rds:ModifyDBInstance, rds:RestoreDBInstanceFromDBSnapshot</td><td>Bool on rds:PubliclyAccessible, ArnNotLike on aws:PrincipalArn</td></tr>
+</table>
+<p>File: <code>deny-public-database.json</code></p>
+<p>RDS instances cannot be created, restored or changed to publicly accessible. Platform roles are exempt.</p>
+<h3>How it works</h3>
+<table>
+<tr><th>Statement</th><th>Actions denied</th></tr>
+<tr><td><code>DenyPublicRds</code></td><td><code>rds:CreateDBInstance</code>, <code>rds:ModifyDBInstance</code>, <code>rds:RestoreDBInstanceFromDBSnapshot</code></td></tr>
+</table>
+<h3>Watch out</h3>
+<ul><li>The rule matches when the request sets the option. Also keep databases in private subnets: a request that omits it follows the subnet group.</li></ul>
+<h2>deny-public-ip</h2>
+<img src="policies/deny-public-ip.svg" alt="deny-public-ip" style="width:100%"><table>
+<tr><th>Statement</th><th>Actions</th><th>When</th></tr>
+<tr><td><code>DenyPublicIpOnLaunch</code></td><td>ec2:RunInstances</td><td>Bool on ec2:AssociatePublicIpAddress, ArnNotLike on aws:PrincipalArn</td></tr>
+</table>
+<p>File: <code>deny-public-ip.json</code></p>
+<p>Instances cannot be launched asking for a public IP address. Platform roles are exempt.</p>
+<h3>How it works</h3>
+<table>
+<tr><th>Statement</th><th>Actions denied</th></tr>
+<tr><td><code>DenyPublicIpOnLaunch</code></td><td><code>ec2:RunInstances</code></td></tr>
+</table>
+<h3>Watch out</h3>
+<ul><li>A launch that omits the option follows the subnet setting: turn off automatic public IPs on subnets too.</li></ul>
+<h2>deny-bedrock</h2>
+<img src="policies/deny-bedrock.svg" alt="deny-bedrock" style="width:100%"><table>
+<tr><th>Statement</th><th>Actions</th><th>When</th></tr>
+<tr><td><code>DenyBedrockModelUse</code></td><td>bedrock:InvokeModel*, bedrock:CreateModelInvocationJob, bedrock:CreateModelCustomizationJob, bedrock:CreateProvisionedModelThroughput</td><td>ArnNotLike on aws:PrincipalArn</td></tr>
+</table>
+<p>File: <code>deny-bedrock.json</code></p>
+<p>Models cannot be invoked, customized or provisioned. Platform roles are exempt.</p>
+<h3>How it works</h3>
+<table>
+<tr><th>Statement</th><th>Actions denied</th></tr>
+<tr><td><code>DenyBedrockModelUse</code></td><td><code>bedrock:InvokeModel*</code>, <code>bedrock:CreateModelInvocationJob</code>, <code>bedrock:CreateModelCustomizationJob</code>, <code>bedrock:CreateProvisionedModelThroughput</code></td></tr>
+</table>
+<h3>Watch out</h3>
+<ul><li>Attach only to OUs that are not allowed to use generative AI.</li><li>The Converse APIs are authorized by the InvokeModel actions, so they are blocked too.</li></ul>
+<h2>require-kms</h2>
+<img src="policies/require-kms.svg" alt="require-kms" style="width:100%"><table>
+<tr><th>Statement</th><th>Actions</th><th>When</th></tr>
+<tr><td><code>RequireCustomerKeyForSecrets</code></td><td>secretsmanager:CreateSecret</td><td>Null on secretsmanager:KmsKeyId, ArnNotLike on aws:PrincipalArn</td></tr>
+<tr><td><code>DenyS3UploadsWithoutKms</code></td><td>s3:PutObject</td><td>StringEquals on s3:x-amz-server-side-encryption, ArnNotLike on aws:PrincipalArn</td></tr>
+</table>
+<p>File: <code>require-kms.json</code></p>
+<p>Secrets need a customer managed key and S3 uploads cannot ask for SSE-S3. Platform roles are exempt.</p>
+<h3>How it works</h3>
+<table>
+<tr><th>Statement</th><th>Actions denied</th></tr>
+<tr><td><code>RequireCustomerKeyForSecrets</code></td><td><code>secretsmanager:CreateSecret</code></td></tr>
+<tr><td><code>DenyS3UploadsWithoutKms</code></td><td><code>s3:PutObject</code></td></tr>
+</table>
+<h3>Watch out</h3>
+<ul><li>Some log deliveries to S3 use SSE-S3 (ALB access logs, for example): keep those buckets in an account without this policy.</li></ul>
+<h2>private-eks-endpoint</h2>
+<img src="policies/private-eks-endpoint.svg" alt="private-eks-endpoint" style="width:100%"><table>
+<tr><th>Statement</th><th>Actions</th><th>When</th></tr>
+<tr><td><code>DenyPublicEksEndpoint</code></td><td>eks:CreateCluster, eks:UpdateClusterConfig</td><td>Bool on eks:endpointPublicAccess, ArnNotLike on aws:PrincipalArn</td></tr>
+</table>
+<p>File: <code>private-eks-endpoint.json</code></p>
+<p>EKS clusters cannot enable the public API endpoint. Platform roles are exempt.</p>
+<h3>How it works</h3>
+<table>
+<tr><th>Statement</th><th>Actions denied</th></tr>
+<tr><td><code>DenyPublicEksEndpoint</code></td><td><code>eks:CreateCluster</code>, <code>eks:UpdateClusterConfig</code></td></tr>
+</table>
+<h3>Watch out</h3>
+<ul><li>The public endpoint is on by default: set it to false in the request.</li><li>Pipelines and people need a private network path to the cluster.</li></ul>
+<h2>restrict-instance-types</h2>
+<img src="policies/restrict-instance-types.svg" alt="restrict-instance-types" style="width:100%"><table>
+<tr><th>Statement</th><th>Actions</th><th>When</th></tr>
+<tr><td><code>DenyExpensiveInstances</code></td><td>ec2:RunInstances</td><td>StringLike on ec2:InstanceType, ArnNotLike on aws:PrincipalArn</td></tr>
+</table>
+<p>File: <code>restrict-instance-types.json</code></p>
+<p>Accelerated, metal and very large instances cannot be launched. Platform roles are exempt.</p>
+<h3>How it works</h3>
+<table>
+<tr><th>Statement</th><th>Actions denied</th></tr>
+<tr><td><code>DenyExpensiveInstances</code></td><td><code>ec2:RunInstances</code></td></tr>
+</table>
+<h3>Watch out</h3>
+<ul><li>Stolen credentials are often used for crypto mining on these types.</li><li>Accounts that train models need an exception.</li></ul>
+</section>
+<section><h1><img class="logo" src="aws-logo.png" alt="">5. Rollout</h1>
+<p>Attach one policy at a time to a sandbox OU, watch CloudTrail for <code>explicit deny in a service control policy</code>, then move on.</p>
+<pre>aws organizations create-policy --name region-restriction \
+  --type SERVICE_CONTROL_POLICY --description &quot;Approved Regions&quot; \
+  --content &quot;$(jq -c . policies/region-restriction/deny-non-approved-regions.json)&quot;
+aws organizations attach-policy --policy-id p-xxxxxxxx --target-id ou-xxxx-xxxxxxxx</pre>
+</section>
+<section><h1><img class="logo" src="aws-logo.png" alt="">6. Testing and results</h1>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Structure and behaviour tests</td><td>all passed (run <code>pytest</code>)</td></tr>
+<tr><td>IAM Access Analyzer, 24 policies</td><td>no findings</td></tr>
+<tr><td>Real member account, November 2026 (recorded in the README, not repeated for this guide)</td><td>19 of 19 checks as expected, 5 policies</td></tr>
+<tr><td>Temporary role with the policy as inline deny, December 2026 (not through Organizations)</td><td>Denials confirmed for the newer policies, except as listed below</td></tr>
+<tr><td>Not proven or not tested</td><td>s3-public-access, snapshot statement of public-sharing, account-settings-protection, Secrets Manager statement of require-kms, geo-restriction</td></tr>
+</table>
+<div class="note"><b>geo-restriction must not be attached.</b> Its IP list is incomplete and blocks many United States addresses, including AWS ranges. It was never tested on an account.</div></section>
+<section><h1><img class="logo" src="aws-logo.png" alt="">7. Limitations and glossary</h1>
+<ul><li>The evaluator in the tests covers only the operators used here.</li><li>SCPs are one layer of authorization, not a replacement for IAM.</li><li>Exempt roles are powerful: protect who can assume them.</li></ul>
+</section>
+<p style="margin-top:8mm;font-size:8.5pt;color:#6b7280">AWS and the AWS logo are trademarks of Amazon.com, Inc. or its affiliates. This is an independent document, not produced or endorsed by Amazon Web Services.</p></body></html>

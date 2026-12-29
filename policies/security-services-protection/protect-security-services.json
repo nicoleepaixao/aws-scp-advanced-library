@@ -1,0 +1,28 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ProtectDetectionServices",
+      "Effect": "Deny",
+      "Action": [
+        "access-analyzer:DeleteAnalyzer",
+        "macie2:DisableMacie",
+        "macie2:DisableOrganizationAdminAccount",
+        "inspector2:Disable",
+        "inspector2:DisableDelegatedAdminAccount",
+        "detective:DeleteGraph",
+        "detective:DisassociateMembership"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "ArnNotLike": {
+          "aws:PrincipalArn": [
+            "arn:aws:iam::*:role/OrganizationAccountAccessRole",
+            "arn:aws:iam::*:role/AWSControlTowerExecution",
+            "arn:aws:iam::*:role/break-glass-admin"
+          ]
+        }
+      }
+    }
+  ]
+}

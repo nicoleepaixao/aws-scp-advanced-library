@@ -1,5 +1,7 @@
 # Geo restriction: deny API calls from outside Brazil and the US
 
+![geo-restriction](../../docs/policies/geo-restriction.svg)
+
 > [!CAUTION]
 > **Example only. Do not attach this policy.** The IP list is incomplete: `generate-country-cidrs.sh` keeps a single `/13` for each address block larger than that, so large parts of the United States are missing, AWS `us-east-1` ranges included. Attaching it can lock you out of the account.
 

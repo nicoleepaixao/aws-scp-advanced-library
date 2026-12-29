@@ -1,5 +1,7 @@
 # Require encryption: TLS for S3 and encrypted storage
 
+![require-encryption](../../docs/policies/require-encryption.svg)
+
 File: [`require-encryption.json`](require-encryption.json)
 
 | Statement | Denies |

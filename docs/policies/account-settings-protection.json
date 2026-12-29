@@ -1,0 +1,133 @@
+{
+ "titulo": "account-settings-protection",
+ "subtitulo": "Service control policy: deny rule evaluated on each request",
+ "idioma": "en",
+ "largura": 960,
+ "altura": 620,
+ "titulo_fluxos": "READING THE DIAGRAM",
+ "legenda": {
+  "fluxo": "Flow",
+  "neutra": "Component"
+ },
+ "zonas": [],
+ "caixas": [
+  {
+   "id": "a",
+   "x": 30,
+   "y": 190,
+   "w": 250,
+   "h": 120,
+   "titulo": "Account change",
+   "linhas": [
+    "from a member account"
+   ],
+   "estilo": "neutra"
+  },
+  {
+   "id": "b",
+   "x": 355,
+   "y": 190,
+   "w": 250,
+   "h": 120,
+   "titulo": "SCP check",
+   "linhas": [
+    "close, contacts,",
+    "enabled Regions"
+   ],
+   "estilo": "neutra"
+  },
+  {
+   "id": "c",
+   "x": 680,
+   "y": 90,
+   "w": 250,
+   "h": 120,
+   "titulo": "Allowed",
+   "linhas": [
+    "normal work"
+   ],
+   "estilo": "neutra"
+  },
+  {
+   "id": "d",
+   "x": 680,
+   "y": 290,
+   "w": 250,
+   "h": 120,
+   "titulo": "AccessDenied",
+   "linhas": [
+    "explicit deny in a",
+    "service control policy"
+   ],
+   "estilo": "neutra"
+  }
+ ],
+ "setas": [
+  {
+   "de": "a",
+   "para": "b",
+   "rotulo": "f",
+   "fluxo": "Account level settings are checked.",
+   "legenda_seta": false,
+   "reta": true,
+   "xy_de": [
+    282,
+    250
+   ],
+   "xy_para": [
+    351,
+    250
+   ]
+  },
+  {
+   "de": "b",
+   "para": "c",
+   "rotulo": "f",
+   "fluxo": "No rule matches: IAM permissions still apply.",
+   "legenda_seta": false,
+   "xy_de": [
+    607,
+    230
+   ],
+   "via": [
+    [
+     645,
+     230
+    ],
+    [
+     645,
+     150
+    ]
+   ],
+   "xy_para": [
+    676,
+    150
+   ]
+  },
+  {
+   "de": "b",
+   "para": "d",
+   "rotulo": "f",
+   "fluxo": "A rule matches: the request is denied.",
+   "legenda_seta": false,
+   "xy_de": [
+    607,
+    270
+   ],
+   "via": [
+    [
+     645,
+     270
+    ],
+    [
+     645,
+     350
+    ]
+   ],
+   "xy_para": [
+    676,
+    350
+   ]
+  }
+ ]
+}

@@ -1,5 +1,7 @@
 # Region restriction: only us-east-1 and sa-east-1
 
+![region-restriction](../../docs/policies/region-restriction.svg)
+
 File: [`deny-non-approved-regions.json`](deny-non-approved-regions.json)
 
 Denies every action outside the approved Regions, so nobody creates resources in a Region that is not monitored, budgeted or covered by your compliance scope.

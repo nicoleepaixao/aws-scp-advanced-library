@@ -22,7 +22,7 @@
  "caixas": [
   {
    "id": "ok0",
-   "estilo": "destaque",
+   "estilo": "fonte",
    "titulo": "Dev, região aprovada",
    "linhas": [
     "com as 3 tags obrigatórias"
@@ -34,7 +34,7 @@
   },
   {
    "id": "ok1",
-   "estilo": "destaque",
+   "estilo": "fonte",
    "titulo": "Lambda → DynamoDB",
    "linhas": [
     "`aws:ViaAWSService`"
@@ -46,7 +46,7 @@
   },
   {
    "id": "ok2",
-   "estilo": "destaque",
+   "estilo": "fonte",
    "titulo": "Role da plataforma",
    "linhas": [
     "break-glass · Control Tower"
@@ -333,5 +333,8 @@
   }
  ],
  "assinatura": true,
- "assinatura_texto": "nicloud.me"
+ "assinatura_texto": "nicloud.me",
+ "titulo": "AWS SCP Advanced Library",
+ "subtitulo": "Visão lógica · as setas indicam o fluxo",
+ "versao": "v1"
 }

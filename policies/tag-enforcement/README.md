@@ -1,5 +1,7 @@
 # Tag enforcement: owner, cost-center and environment
 
+![tag-enforcement](../../docs/policies/tag-enforcement.svg)
+
 File: [`require-tags.json`](require-tags.json)
 
 New EC2 instances, EBS volumes, RDS instances and clusters, and Lambda functions must be created with three tags:

@@ -1,5 +1,7 @@
 # IMDSv2 enforcement
 
+![imdsv2-enforcement](../../docs/policies/imdsv2-enforcement.svg)
+
 File: [`enforce-imdsv2.json`](enforce-imdsv2.json)
 
 | Statement | Denies |
