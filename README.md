@@ -13,7 +13,7 @@ Service control policies (SCPs) for AWS Organizations, each one validated by IAM
 | [require-encryption](policies/require-encryption/) | TLS for S3, approved S3 encryption, encrypted EBS, RDS and EFS | 1,213 |
 | [tag-enforcement](policies/tag-enforcement/) | `owner`, `cost-center` and `environment` on EC2, EBS, RDS and Lambda | 1,606 |
 | [imdsv2-enforcement](policies/imdsv2-enforcement/) | IMDSv2 and hop limit 2 on new instances | 439 |
-| [geo-restriction](policies/geo-restriction/) | API calls only from Brazilian and US IP blocks | 4,691 |
+| [geo-restriction](policies/geo-restriction/) | **Example only, do not attach:** the IP list is incomplete ([why](policies/geo-restriction/)) | 4,691 |
 
 All policies are deny lists: attach them next to the default `FullAWSAccess` SCP. Platform roles (`OrganizationAccountAccessRole`, `AWSControlTowerExecution`, `break-glass-admin`) are exempt where it makes sense, so the platform team can always recover an account.
 

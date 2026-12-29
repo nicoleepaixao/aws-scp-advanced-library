@@ -10,6 +10,8 @@
 #   LACNIC: https://ftp.lacnic.net/pub/stats/lacnic/delegated-lacnic-latest
 #   ARIN:   https://ftp.arin.net/pub/stats/arin/delegated-arin-extended-latest
 
+# WARNING: incomplete output. Blocks larger than /13 are reduced to a single /13.
+
 set -euo pipefail
 
 COUNTRY="${1:-BR}"

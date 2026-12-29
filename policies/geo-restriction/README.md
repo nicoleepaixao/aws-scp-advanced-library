@@ -1,5 +1,8 @@
 # Geo restriction: deny API calls from outside Brazil and the US
 
+> [!CAUTION]
+> **Example only. Do not attach this policy.** The IP list is incomplete: `generate-country-cidrs.sh` keeps a single `/13` for each address block larger than that, so large parts of the United States are missing, AWS `us-east-1` ranges included. Attaching it can lock you out of the account.
+
 File: [`deny-access-from-non-allowed-countries.json`](deny-access-from-non-allowed-countries.json)
 
 Denies any AWS API call whose source IP is not in the allowed list of 270 CIDR blocks (Brazil from LACNIC, the US from ARIN, aggregated into `/13`).
