@@ -120,7 +120,8 @@ These were tested on a real account in a different way: each document was attach
 | Denied what was tested | `kms-key-protection`, `network-logging-protection`, `external-sharing`, `lambda-url-auth`, `security-services-protection`, `backup-protection`, `identity-provider-protection`, `no-internet-access`, `require-gp3`, `deny-public-database`, `deny-public-ip`, `deny-bedrock`, `private-eks-endpoint`, `restrict-instance-types`, `require-kms` (S3 statement only) |
 | Partly tested | `public-sharing`: image block public access is denied; the snapshot statement is not proven |
 | Not proven | `s3-public-access`: the request was already refused without the policy |
-| Not tested on AWS | `account-settings-protection`, the Secrets Manager statement of `require-kms`, `geo-restriction` |
+| Not tested on AWS | `account-settings-protection`, the Secrets Manager statement of `require-kms` |
+| Partly tested on AWS | `geo-restriction`: IAM policy simulator with sample addresses (Brazil and US allowed; China, Russia, Germany and North Korea blocked; one address from an Asian range passed, as expected from a coarse filter) and a temporary role for allow and deny. Not attached through AWS Organizations |
 
 ---
 
